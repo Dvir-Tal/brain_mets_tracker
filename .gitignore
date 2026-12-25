@@ -1,0 +1,17 @@
+data/
+models/
+*.nii
+*.nii.gz
+*.pth
+*.pt
+*.ckpt
+
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+
+.idea/
+Thumbs.db
+.DS_Store
