@@ -68,7 +68,7 @@ st.set_page_config(
 st.markdown(
     """
     <style>
-      .block-container { padding-top: 1.2rem; padding-bottom: 1.5rem; max-width: 1500px; }
+      .block-container { padding-top: 3.2rem; padding-bottom: 1.5rem; max-width: 1500px; }
       div[data-testid="stMetric"] {
         background: #0F172A; border: 1px solid #1E293B; border-radius: 10px;
         padding: 10px 14px;
@@ -171,14 +171,31 @@ def compute_patient_bundle(
 
     frame_meta = eng._build_frame_metadata_list(tracked_scans, gradual_steps)
 
-    # Precompute 1:1 Patient Brain Shell Mesh ONCE
+    # 1. Clean 1:1 outer brain silhouette (no jagged holes or muddy blobs)
+    from scipy import ndimage
+
     ref_scan = tracked_scans[0]
+    brain_bool = np.asarray(ref_scan.brain_mask, dtype=bool)
     brain_mesh = eng.extract_surface_mesh(
-        ref_scan.brain_mask,
+        brain_bool,
         spacing_mm=ref_scan.spacing_mm,
-        step_size=brain_step_size,
-        smooth_sigma=1.5,
+        step_size=2,
+        smooth_sigma=1.2,
     )
+
+    # 2. Extract ONLY outer cortical sulci grooves (thin outer ribbon where T1c is dark CSF)
+    if ref_scan.t1c is not None and brain_bool.any():
+        t1_smooth = ndimage.gaussian_filter(ref_scan.t1c.astype(np.float32), sigma=0.8)
+        outer_ribbon = brain_bool & ~ndimage.binary_erosion(brain_bool, iterations=4)
+        ribbon_vals = t1_smooth[outer_ribbon]
+        if ribbon_vals.size > 0:
+            sulci_mask = outer_ribbon & (t1_smooth < float(np.percentile(ribbon_vals, 18)))
+            coords = np.argwhere(sulci_mask)
+            if coords.shape[0] > 6500:
+                idx = np.linspace(0, coords.shape[0] - 1, 6500, dtype=int)
+                coords = coords[idx]
+            sx, sy, sz = ref_scan.spacing_mm
+
     if brain_mesh is not None:
         v_min = brain_mesh[0].min(axis=0) - 6.0
         v_max = brain_mesh[0].max(axis=0) + 6.0
@@ -285,9 +302,15 @@ def build_clean_dashboard_3d_figure(
     final_f_map = {r.track_id: r for r in gradual_steps[-1].results} if gradual_steps else {}
     step_f_map = {r.track_id: r for r in f_step.results} if f_step is not None else final_f_map
 
-    traces: list[go.BaseTraceType] = [
-        eng._make_mesh_trace(bundle["brain_mesh"], "Patient Brain (1:1 MRI)", "#94A3B8", brain_opacity)
-    ]
+    brain_trace = eng._make_mesh_trace(
+        bundle["brain_mesh"], "Patient Brain (1:1 MRI)", "#94A3B8", min(brain_opacity, 0.11)
+    )
+    if brain_trace is not None:
+        brain_trace.update(
+            flatshading=False,
+            lighting=dict(ambient=0.45, diffuse=0.65, specular=0.50, roughness=0.35, fresnel=0.80),
+        )
+    traces: list[go.BaseTraceType] = [brain_trace]
 
     if show_edema:
         traces.append(
