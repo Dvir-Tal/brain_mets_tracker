@@ -28,3 +28,23 @@ Trained on BraTS-MET (140 train / 30 validation volumes):
 ### 1. Install Dependencies
 ```bash
 pip install numpy scipy pandas scikit-image plotly streamlit
+```
+
+### 2. Launch the Interactive Dashboard
+```bash
+streamlit run src/05_app_dashboard.py
+```
+
+### 3. Generate a Standalone 3D HTML Report (CLI)
+```bash
+python src/04_brain3d_tracker.py \
+  --input data/processed_kaggle/volumes/<patient>.npz \
+  --simulate-longitudinal \
+  --horizon-days 60 \
+  --forecast-steps 4 \
+  --out outputs/demo_3d_brain.html
+```
+
+## Roadmap
+- [ ] Connect real multi-timepoint longitudinal MRI scans (e.g., Yale-Brain-Mets-Longitudinal) with rigid 3D registration.
+- [ ] Extended 150–180 epoch training run to boost small-lesion recall and Dice scores.
