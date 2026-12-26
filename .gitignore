@@ -1,17 +1,24 @@
+# Virtual environment & Python
+.venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+
+# IDE
+.idea/
+.vscode/
+
+# Large data, models & generated outputs
 data/
-models/
+outputs/
+*.npz
 *.nii
 *.nii.gz
 *.pth
 *.pt
-*.ckpt
+*.zip
+*.log
 
-.venv/
-venv/
-__pycache__/
-*.pyc
-.ipynb_checkpoints/
-
-.idea/
-Thumbs.db
+# OS
 .DS_Store
+Thumbs.db
