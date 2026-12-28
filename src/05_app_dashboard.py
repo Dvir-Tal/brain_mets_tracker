@@ -569,6 +569,7 @@ with st.sidebar:
     source_mode = st.radio(
         "Data Source",
         options=[
+            "Real Longitudinal Patients (Yale)",
             "BraTS Dataset (Preprocessed)",
             "Model 3D Predictions (_pred3d.npz)",
             "Upload Longitudinal Scans (.npz)",
@@ -587,7 +588,57 @@ with st.sidebar:
 
     st.divider()
 
-    if source_mode == "BraTS Dataset (Preprocessed)":
+    if source_mode == "Real Longitudinal Patients (Yale)":
+        from datetime import datetime
+
+        long_dir = Path(
+            st.text_input(
+                "Longitudinal Predictions Folder",
+                value=str(PROJECT_ROOT / "data" / "longitudinal_predicted"),
+            )
+        )
+        patient_dirs = (
+            sorted(p for p in long_dir.iterdir() if p.is_dir() and list(p.glob("*.npz")))
+            if long_dir.exists()
+            else []
+        )
+        if not patient_dirs:
+            st.warning(f"No predicted longitudinal patients found in `{long_dir}`.")
+            st.stop()
+
+        p_map = {f"{p.name} ({len(list(p.glob('*.npz')))} scans)": p for p in patient_dirs}
+        chosen_lbl = st.selectbox("Select Longitudinal Patient", options=list(p_map.keys()))
+        chosen_dir = p_map[chosen_lbl]
+        npz_files = sorted(chosen_dir.glob("*.npz"))
+
+        # Parse real scan dates from filenames (e.g. YG_08FFD4BL4BZN_2014-04-28.npz)
+        dates_list, parsed_dts = [], []
+        for idx, fpath in enumerate(npz_files):
+            raw_date = fpath.stem.split("_")[-1]
+            try:
+                dt = datetime.strptime(raw_date, "%Y-%m-%d")
+                dates_list.append(raw_date)
+                parsed_dts.append(dt)
+            except ValueError:
+                dates_list.append(eng._offset_date(start_date, float(idx * 45)))
+                parsed_dts.append(None)
+
+        if all(dt is not None for dt in parsed_dts):
+            t0 = parsed_dts[0]
+            days_list = [float((dt - t0).days) for dt in parsed_dts]
+            st.caption(f"Timeline: **{dates_list[0]}** → **{dates_list[-1]}** ({int(days_list[-1])} days)")
+        else:
+            days_list = [float(i * 45) for i in range(len(npz_files))]
+
+        patient_id = chosen_dir.name
+        selected_files = tuple(str(p) for p in npz_files)
+        selected_days = tuple(days_list)
+        selected_dates = tuple(dates_list)
+        start_date = dates_list[0]
+        mask_source = "auto"
+        simulate_longitudinal = False
+
+    elif source_mode == "BraTS Dataset (Preprocessed)":
         data_root = PROJECT_ROOT / "data" / "processed_kaggle"
         splits_df = load_splits_table(str(data_root / "splits.csv"))
 
